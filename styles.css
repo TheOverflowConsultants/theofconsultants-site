@@ -1,0 +1,27 @@
+:root{--ink:#0d2b3a;--sea:#1b7a8c;--foam:#f5f8f8;--sand:#e9e0cc;--gold:#f0b429;--line:#c9d6d8;--text:#1c2e36}
+@media (prefers-color-scheme:dark){:root{--ink:#e8f1f3;--sea:#5cc3d4;--foam:#0b1a22;--sand:#14303d;--line:#27434f;--text:#cfe0e5}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--foam);color:var(--text);font:1.0625rem/1.65 "Instrument Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;color:var(--ink);line-height:1.08;letter-spacing:-.02em;margin:0 0 .5em}
+h1{font-size:clamp(2.6rem,8vw,5.2rem);font-weight:800}h2{font-size:clamp(1.7rem,4vw,2.5rem)}h3{font-size:1.25rem}
+a{color:var(--sea)}a:focus-visible,.btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.25rem}
+header.nav{display:flex;justify-content:space-between;align-items:center;padding:1.1rem 0;gap:1rem;flex-wrap:wrap}
+.brand{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;color:var(--ink);text-decoration:none;font-size:1.15rem}
+.nav nav{display:flex;gap:1.4rem}.nav nav a{color:var(--text);text-decoration:none;font-weight:500}.nav nav a:hover,.nav nav a[aria-current]{color:var(--sea)}
+.hero{padding:clamp(3rem,10vw,7rem) 0 0;overflow:hidden}
+.hero p.lead{font-size:1.3rem;max-width:34rem;margin:0 0 2rem}
+.btn{display:inline-block;background:var(--ink);color:var(--foam);padding:.85rem 1.5rem;border-radius:.4rem;font-weight:600;text-decoration:none}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--ink);margin-left:.6rem}
+.btn.gold{background:var(--gold);color:#1a1a1a}
+.wave{display:block;width:120%;margin:2.5rem -10% 0;height:auto}
+.wave path{fill:var(--sand)}
+section.band{background:var(--sand);padding:clamp(2.5rem,7vw,5rem) 0}
+section.pad{padding:clamp(2.5rem,7vw,5rem) 0}
+.cols{display:grid;gap:2rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))}
+.cols>div{border-top:3px solid var(--sea);padding-top:1rem}
+.feature{border-left:4px solid var(--gold);padding-left:1.25rem;margin:1.5rem 0}
+ul.plain{padding-left:1.1rem}
+footer{border-top:1px solid var(--line);padding:2rem 0;font-size:.95rem}
+@media(prefers-reduced-motion:no-preference){.wave path{animation:drift 9s ease-in-out infinite alternate}}
+@keyframes drift{to{transform:translateX(-4%)}}
