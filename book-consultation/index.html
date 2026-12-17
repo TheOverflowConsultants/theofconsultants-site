@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Book a Complimentary Consultation | The OverFlow Consultants Group</title>
+<style>
+:root{--emerald:#005C43;--deep:#003D2E;--gold:#C5A363;--crimson:#9E203C;--ivory:#FAF8F3;--black:#171717}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ivory);color:var(--black);font:16px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--ivory);border-bottom:3px solid var(--crimson);padding:12px 24px}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:24px}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:inline-block;color:var(--emerald);text-decoration:none;font:600 24px Georgia,serif}
+.brand img{display:block;width:190px;height:auto;max-height:115px;object-fit:contain}
+[hidden]{display:none!important}
+nav{display:flex;gap:20px;flex-wrap:wrap}
+nav a{color:var(--black);text-decoration:none;font-size:14px;font-weight:600}
+.intro{background:var(--emerald);color:white;padding:clamp(24px,5vw,48px) 0;border-bottom:3px solid var(--gold)}
+h1{font:700 clamp(30px,4.5vw,48px)/1.15 Georgia,serif;margin:0 0 12px}
+p{margin:0 0 12px}
+.intro p{max-width:65ch;margin:0;color:#fff}
+main{min-height:70vh}
+.book-area{padding-block:30px 42px}
+.calendar-shell{background:white;border:1px solid #ddd8ce;border-top:3px solid var(--gold);border-radius:10px;padding:clamp(8px,2vw,22px);min-width:0;overflow:hidden}
+#overFlow-calendar{width:100%;min-height:520px;min-width:0}
+#overFlow-calendar iframe{display:block;max-width:100%;border:0}
+.booking-support{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:20px}
+.booking-support p{margin:0;font-size:14px;color:#454545}
+.booking-support a{color:var(--emerald);font-weight:650}
+.btn{display:inline-flex;min-height:44px;align-items:center;justify-content:center;text-decoration:none;color:var(--black);font-weight:700;padding:10px 18px;border:1px solid var(--gold);border-radius:5px;background:var(--gold)}
+a:focus-visible{outline:3px solid var(--crimson);outline-offset:3px}
+footer{padding:18px;background:var(--black);color:var(--ivory);text-align:center;font-size:13px}
+@media(max-width:600px){.wrap{padding-inline:14px}header .wrap{justify-content:center}.brand img{width:155px;max-height:98px}nav{gap:14px;justify-content:center}.calendar-shell{padding:4px}#overFlow-calendar{min-height:520px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="/" aria-label="The OverFlow Consultants Group home"><img src="/OverFlow_Logo_Crimson_Accent_edited.png" alt="The OverFlow Consultants Group" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>The OverFlow Consultants Group</span></a><nav aria-label="Main navigation"><a href="/">Home</a><a href="/#services">Services</a><a href="/contact/">Contact</a></nav></div></header>
+<main>
+<section class="intro"><div class="wrap"><h1>Book a Complimentary Consultation</h1><p>Choose a 30-minute phone or virtual appointment. Regular availability is Monday–Thursday, 10 AM–6 PM Eastern, with at least 24 hours’ notice.</p></div></section>
+<section class="wrap book-area" aria-label="Consultation booking">
+<div class="calendar-shell">
+<div id="overFlow-calendar" aria-label="Cal.com consultation scheduling calendar"></div>
+<noscript><p>Enable JavaScript to use the embedded calendar, or book directly using the link below.</p></noscript>
+</div>
+<div class="booking-support"><a class="btn" style="color:#171717" href="/">Return to Homepage</a><p>Calendar not loading? <a href="https://cal.com/theofconsultants/consultation">Open Cal.com directly</a>.</p><p>Need a different time? <a href="/contact/?type=consultation">Send a special request</a>.</p></div>
+</section>
+</main>
+<footer>© 2026 The OverFlow Consultants Group</footer>
+<script>
+(function (C,A,L) {
+  let p=function(a,ar){a.q.push(ar);};
+  let d=C.document;
+  C.Cal=C.Cal||function(){
+    let cal=C.Cal, ar=arguments;
+    if(!cal.loaded){cal.ns={};cal.q=cal.q||[];d.head.appendChild(d.createElement("script")).src=A;cal.loaded=true;}
+    if(ar[0]===L){
+      const api=function(){p(api,arguments);};
+      const namespace=ar[1];
+      api.q=api.q||[];
+      if(typeof namespace==="string"){cal.ns[namespace]=cal.ns[namespace]||api;p(cal.ns[namespace],ar);p(cal,["initNamespace",namespace]);}
+      else p(cal,ar);
+      return;
+    }
+    p(cal,ar);
+  };
+})(window,"https://app.cal.com/embed/embed.js","init");
+Cal("init","consultation",{origin:"https://app.cal.com"});
+Cal.ns.consultation("inline",{elementOrSelector:"#overFlow-calendar",calLink:"theofconsultants/consultation",config:{layout:"month_view",theme:"light"}});
+Cal.ns.consultation("ui",{theme:"light",hideEventTypeDetails:false,layout:"month_view",cssVarsPerTheme:{light:{"cal-brand":"#005C43"},dark:{"cal-brand":"#C5A363"}}});
+</script>
+</body></html>
