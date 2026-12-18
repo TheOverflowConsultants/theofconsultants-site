@@ -1,0 +1,6 @@
+# Cloudflare Pages sets noindex on preview deployments by default.
+# Also keep the default project hostname out of search after the domain launches.
+https://theofconsultants-site.pages.dev/*
+  X-Robots-Tag: noindex
+https://development-website-redesign.theofconsultants-site.pages.dev/*
+  X-Robots-Tag: noindex
