@@ -128,13 +128,14 @@ const services=[
  {name:'Payroll & Bookkeeping Support',ask:'Which area do you need help with?',options:['Payroll processes','Bookkeeping organization','Both payroll and bookkeeping','Not sure yet']},
  {name:'Life Coaching & Speaking Engagements',ask:'What are you interested in?',options:['Life coaching','Speaking engagement','Both / not sure']}
 ];
-const bill='BillFlow',realEstate='Real Estate',unsure='Other / Not sure',consultLabel='Free consultation request',generalLabel='General inquiry';
+const bill='BillFlow',realEstate='Real Estate',unsure='Other / Not sure',consultLabel='Free consultation request',specialLabel='Special consultation time request',generalLabel='General inquiry';
 const a={};let current='service';
 function isBill(){return a.service===bill}
 function isRealEstate(){return a.service===realEstate}
-function isConsult(){return a.request===consultLabel}
-function inquiryType(){return isBill()?'BillFlow inquiry':isRealEstate()?(isConsult()?'Real estate consultation request':'Real estate inquiry'):a.request||generalLabel}
-function flow(){return ['service','detail','needs',...(isBill()?[]:isRealEstate()?['timeline','request']:['timeline','budget','request']), 'name',...(isBill()||isRealEstate()?[]:['company']),'email','phone',...(isConsult()?['meeting','availability']:[]),'review']}
+function isSpecial(){return a.request===specialLabel}
+function isConsult(){return a.request===consultLabel||isSpecial()}
+function inquiryType(){return isBill()?'BillFlow inquiry':isRealEstate()?(isSpecial()?'Real estate special consultation time request':isConsult()?'Real estate consultation request':'Real estate inquiry'):a.request||generalLabel}
+function flow(){return ['service','detail','needs',...(isBill()?[]:isRealEstate()?['timeline','request']:['timeline','budget','request']), 'name',...(isBill()||isRealEstate()?[]:['company']),'email','phone',...(isSpecial()?['meeting','availability']:[]),'review']}
 function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function hint(t){stepBox.append(node('p','chat-hint',t))}
 function bookingLink(label='Book a free consultation'){const link=node('a','chat-primary',label);link.href=bookingUrl;stepBox.append(link)}
@@ -143,7 +144,7 @@ function previous(){const route=flow(),i=route.indexOf(current);if(i>0){current=
 function setAnswer(key,value){
  if(key==='service'&&a.service!==value){for(const k of ['detail','needs','timeline','budget','request','meeting','availability','phone','company'])delete a[k]}
  if(key==='detail'&&a.detail!==value)delete a.needs;
- if(key==='request'&&value!==consultLabel){delete a.availability;delete a.meeting}
+ if(key==='request'&&value!==specialLabel){delete a.availability;delete a.meeting}
  a[key]=value;next();
 }
 function choices(key,options,secondary=false){
@@ -166,13 +167,13 @@ function reviewRows(){
  ['Service',a.service],['Area of interest',a.detail],['Goals / needs',a.needs],
  ...(!isBill()?[['Timeline',a.timeline]]:[]),...(!isBill()&&!isRealEstate()?[['Estimated budget',a.budget]]:[]),
  ['Name',a.name],...(!isBill()&&!isRealEstate()?[['Company / organization',a.company]]:[]),
- ['Email',a.email],['Phone',a.phone],...(isConsult()?[['Meeting preference',a.meeting],['Availability',a.availability]]:[])
+ ['Email',a.email],['Phone',a.phone],...(isSpecial()?[['Meeting preference',a.meeting],['Special requested availability',a.availability]]:[])
  ];
 }
 let sendSession=null,sendFingerprint='';
 function review(){
  title('Review your inquiry');
- hint('Check your answers, then select Submit inquiry. Use Back to make changes.');
+ hint(isSpecial()?'Check your answers, then submit your special time request. Use Back to make changes.':isConsult()?'Check your answers, then submit your inquiry. You can choose your consultation time and meeting type on our booking calendar next.':'Check your answers, then select Submit inquiry. Use Back to make changes.');
  const rows=reviewRows(),list=node('dl','chat-review');
  for(const [label,value] of rows){list.append(node('dt','',label),node('dd','',value||'Not provided'))}stepBox.append(list);
  const draftText=rows.map(([label,value])=>label+': '+(value||'Not provided')).join('\n\n');
@@ -184,7 +185,7 @@ function review(){
  const privacyLink=node('a','','Privacy Policy');privacyLink.href='/policies/#privacy';privacyLink.target='_blank';privacyLink.rel='noopener';privacyLink.style.color='var(--emerald)';notice.append(document.createTextNode(' '),privacyLink);stepBox.append(notice);
  const form=node('form','chat-form'),trap=node('input','inquiry-trap');
  trap.type='text';trap.name='_gotcha';trap.tabIndex=-1;trap.autocomplete='off';trap.setAttribute('aria-hidden','true');
- const send=node('button','chat-primary','Submit inquiry');send.type='submit';form.append(trap,send);stepBox.append(form);
+ const send=node('button','chat-primary',isSpecial()?'Submit special time request':isConsult()?'Submit inquiry – step 1 of 2':'Submit inquiry');send.type='submit';form.append(trap,send);stepBox.append(form);
  const email=node('a','chat-choice chat-secondary','Send using my email app instead');email.href=api?api.draft(subject,draftText,reference):'mailto:'+recipient+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(draftText);stepBox.append(email);
  const copy=node('button','chat-choice chat-secondary','Copy inquiry');copy.type='button';stepBox.append(copy);
  const fallback=node('textarea','chat-field');fallback.readOnly=true;fallback.hidden=true;fallback.value=draftText+'\n\nReference: '+reference;fallback.setAttribute('aria-label','Prepared inquiry to copy');stepBox.append(fallback);
@@ -193,15 +194,15 @@ function review(){
  if(!sendSession){send.disabled=true;show('Direct submission is unavailable. Please use the email option.')}
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(!sendSession||sendSession.pending||sendSession.accepted)return;
-  const session=sendSession,consultation=isConsult();
+  const session=sendSession,consultation=isConsult(),special=isSpecial();
   send.disabled=true;back.disabled=true;reset.disabled=true;copy.disabled=true;email.hidden=true;
   send.textContent='Submitting…';show('Submitting your inquiry…');
-  const payload={subject,source:'Virtual Receptionist',inquiry_type:inquiryType(),service:a.service,area_of_interest:a.detail,name:a.name,email:a.email,company:isBill()||isRealEstate()?undefined:a.company,phone:a.phone,timeline:isBill()?undefined:a.timeline,estimated_budget:isBill()||isRealEstate()?undefined:a.budget,meeting_preference:consultation?a.meeting:undefined,availability:consultation?a.availability:undefined,message:a.needs};
+  const payload={subject,source:'Virtual Receptionist',inquiry_type:inquiryType(),service:a.service,area_of_interest:a.detail,name:a.name,email:a.email,company:isBill()||isRealEstate()?undefined:a.company,phone:a.phone,timeline:isBill()?undefined:a.timeline,estimated_budget:isBill()||isRealEstate()?undefined:a.budget,meeting_preference:special?a.meeting:undefined,availability:special?a.availability:undefined,message:a.needs};
   const result=await session.send(payload,trap.value);
   if(result.ok){
     for(const k of Object.keys(a))delete a[k];sendSession=null;sendFingerprint='';current='complete';stepBox.replaceChildren();context.hidden=true;back.hidden=true;reset.hidden=false;reset.disabled=false;back.disabled=false;
     title('Thank you! Your inquiry was submitted.');
-    hint(consultation?'Your inquiry is received; no appointment is reserved yet. Select a time on our booking calendar, or wait for our response if you requested a special time.':'Our team will follow up using the contact information you provided.');if(consultation)bookingLink('Choose a consultation time');
+    hint(special?'Your special time request has been received. Our team will contact you to confirm availability. No appointment is reserved yet.':consultation?'Your inquiry has been received. Choose an available time and whether to meet by phone or video. Your appointment is not reserved until you complete booking.':'Our team will follow up using the contact information you provided.');if(consultation&&!special)bookingLink('Choose your consultation time');
     stepBox.append(node('p','chat-notice','Reference: '+result.reference));const again=node('button','chat-primary','Start another inquiry');again.type='button';again.addEventListener('click',cleanState);stepBox.append(again);body.scrollTop=0;question.focus({preventScroll:true});return;
   }
   send.disabled=false;back.disabled=false;reset.disabled=false;copy.disabled=false;email.hidden=false;send.textContent='Retry submission';show((result.message||'Submission could not be confirmed. Please try again or use the email option.')+' Reference: '+reference);
@@ -227,7 +228,7 @@ function render(focus=true){
   title('What is your estimated project budget?');hint('An approximate amount or range helps us understand your needs. You can also choose not to specify.');
   textField('budget',{label:'Estimated budget or range',max:100,placeholder:'Approximate amount or range',optional:'Not sure / prefer to discuss'});break;
  case 'request':
-  title('Would you like a free consultation?');hint('A complimentary 30-minute phone or virtual meeting. Continue with your inquiry or select a time on our booking calendar. Special times may be requested through this inquiry.');choices('request',[{value:consultLabel,label:'Yes, request a free consultation'},{value:generalLabel,label:'No, just send an inquiry'}]);bookingLink('Book directly (without sending this inquiry)');break;
+  title('What would you like to do next?');hint('Complimentary 30-minute phone or virtual consultations are available Monday–Thursday, 10 AM–6 PM Eastern, with at least 24 hours’ notice. Other times are by special request.');choices('request',[{value:consultLabel,label:'Book a complimentary consultation'},{value:specialLabel,label:'Request a special consultation time'},{value:generalLabel,label:'Just send an inquiry'}]);break;
  case 'name':
   title('What is your name?');textField('name',{label:'Full name',autocomplete:'name',max:120,placeholder:'First and last name'});break;
  case 'company':
@@ -240,7 +241,7 @@ function render(focus=true){
  case 'meeting':
   title('How would you like to meet?');choices('meeting',['Phone call','Virtual meeting']);break;
  case 'availability':
-  title('When are you available?');hint('Regular consultations are Monday–Thursday, 10 AM–6 PM Eastern, with at least 24 hours’ notice. Other times are by special request. We will confirm availability.');textField('availability',{label:'Preferred days, times and time zone',max:160,placeholder:'e.g. Tuesday after 2 p.m., Eastern',optional:'Flexible / not sure yet'});break;
+  title('What special time works for you?');hint('Tell us when you would prefer to meet. We will contact you to confirm availability; this does not reserve an appointment.');textField('availability',{label:'Preferred days, times and time zone',max:160,placeholder:'e.g. Friday after 6 p.m., Eastern',optional:'Flexible / not sure yet'});break;
  case 'review':review();break;
  }
  body.scrollTop=0;if(focus)question.focus({preventScroll:true});
