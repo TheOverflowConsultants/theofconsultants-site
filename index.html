@@ -93,6 +93,10 @@ textarea.chat-field{min-height:105px;resize:vertical}
 .chat-launch[aria-expanded="true"]{visibility:hidden}
 .chat-body{padding:14px 16px 18px}
 }
+.chat-panel.chat-booking{width:min(960px,calc(100vw - 40px))}
+.chat-booking-host{width:100%;min-height:540px;background:white;border:1px solid #dedbd3;border-radius:8px;overflow:hidden}
+.chat-booking-host iframe{display:block;max-width:100%;border:0}
+@media(max-width:600px){.chat-panel.chat-booking{width:calc(100vw - 20px)}.chat-panel.chat-booking .chat-body{padding:12px 10px}}
 .inquiry-trap{display:none!important}.chat-panel button:disabled{opacity:.6;cursor:not-allowed}.chat-panel a.chat-choice{text-decoration:none;display:block}
 /* Separate brokerage pathway, not an eighth consulting service. */
 .real-estate{background:var(--emerald);color:var(--ivory);border-top:3px solid var(--crimson);border-bottom:1px solid #C5A36366}.real-estate-grid{display:grid;grid-template-columns:minmax(0,1fr);max-width:1180px}.real-estate-grid>div{max-width:720px}.real-estate h2{margin:12px 0 14px}.real-estate-kicker{font-size:16px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#E5C98F}.real-estate-attribution{display:grid;gap:2px;margin-top:24px}.real-estate-attribution strong{font-size:20px;color:var(--ivory)}.real-estate-attribution span{font-size:17px;color:var(--ivory)}.real-estate-note{font-size:14px;margin:6px 0 16px}.real-estate .btn{white-space:normal}@media(max-width:440px){.real-estate .btn{display:block;text-align:center;margin:8px 0}}
@@ -128,23 +132,77 @@ const services=[
  {name:'Payroll & Bookkeeping Support',ask:'Which area do you need help with?',options:['Payroll processes','Bookkeeping organization','Both payroll and bookkeeping','Not sure yet']},
  {name:'Life Coaching & Speaking Engagements',ask:'What are you interested in?',options:['Life coaching','Speaking engagement','Both / not sure']}
 ];
-const bill='BillFlow',realEstate='Real Estate',unsure='Other / Not sure',consultLabel='Free consultation request',generalLabel='General inquiry';
-const a={};let current='service';
+const bill='BillFlow',realEstate='Real Estate',unsure='Other / Not sure',consultLabel='Free consultation request',specialLabel='Special consultation time request',generalLabel='General inquiry';
+const a={};let current='service',bookingAttempt=0,bookingTimer=null;
+const bookingStatus=()=>a.bookingStatus||'';
+const bookingConfirmed=()=>bookingStatus()==='Confirmed';
+const bookingHandled=()=>!!bookingStatus();
+function bookingSummary(){return a.bookingTime?bookingStatus()+' — '+a.bookingTime:bookingStatus()}
+function beginCalendar(){
+ const attempt=++bookingAttempt;
+ const ns='receptionist-consultation-'+attempt;
+ const mount=node('div','chat-booking-host');mount.id='chat-booking-'+attempt;
+ const loadStatus=node('p','chat-notice','Loading your booking calendar…');loadStatus.setAttribute('role','status');
+ stepBox.append(loadStatus,mount);
+ hint('If the calendar cannot load, open it in a separate tab and return here to finish your inquiry.');
+ const external=node('a','chat-choice chat-secondary','Open calendar in a separate tab');external.href='https://cal.com/theofconsultants/consultation';external.target='_blank';external.rel='noopener noreferrer';stepBox.append(external);
+ const manual=node('button','chat-choice chat-secondary','I booked separately — continue inquiry');manual.type='button';manual.hidden=true;stepBox.append(manual);
+ external.addEventListener('click',()=>{manual.hidden=false});
+ const leave=node('button','chat-choice chat-secondary','Return to inquiry options');leave.type='button';leave.addEventListener('click',()=>{if(!window.confirm('Return to inquiry options? If you already booked, this will not cancel your appointment.'))return;current='request';render()});stepBox.append(leave);
+ const active=()=>current==='booking'&&bookingAttempt===attempt;
+ const resume=(status,time)=>{
+  if(!active())return;
+  a.bookingStatus=status;if(time)a.bookingTime=time;current='name';render();
+ };
+ manual.addEventListener('click',()=>resume('Booked separately — not verified here'));
+ const showFailure=()=>{if(active()){loadStatus.hidden=false;loadStatus.textContent='The calendar could not be loaded here. Use the separate calendar link or return to your inquiry options.'}};
+ try{
+  /* Same Cal.com embed bootstrap as the standalone booking page, loaded only on request. */
+  if(!window.Cal){
+   const C=window,A='https://app.cal.com/embed/embed.js',L='init';
+   const push=(api,args)=>api.q.push(args);
+   C.Cal=function(){
+    const cal=C.Cal,args=arguments;
+    if(!cal.loaded){cal.ns={};cal.q=cal.q||[];const script=document.createElement('script');script.src=A;script.onerror=showFailure;document.head.appendChild(script);cal.loaded=true}
+    if(args[0]===L){const api=function(){push(api,arguments)};const name=args[1];api.q=api.q||[];if(typeof name==='string'){cal.ns[name]=cal.ns[name]||api;push(cal.ns[name],args);push(cal,['initNamespace',name])}else push(cal,args);return}
+    push(cal,args);
+   };
+  }
+  window.Cal('init',ns,{origin:'https://app.cal.com'});
+  const api=window.Cal.ns[ns];
+  api('on',{action:'linkReady',callback:()=>{if(active()){clearTimeout(bookingTimer);loadStatus.hidden=true}}});
+  api('on',{action:'linkFailed',callback:()=>{if(active()){clearTimeout(bookingTimer);showFailure()}}});
+  api('on',{action:'bookingSuccessfulV2',callback:e=>{
+   if(!active()||!e||!e.detail||!e.detail.data)return;
+   const data=e.detail.data;
+   if(data.paymentRequired||data.isRecurring)return;
+   const raw=typeof data.status==='string'?data.status.toUpperCase():'';
+   const status=['ACCEPTED','CONFIRMED'].includes(raw)?'Confirmed':raw==='PENDING'?'Pending confirmation':'Booking submitted — check confirmation email';
+   let time='';
+   if(typeof data.startTime==='string'){const d=new Date(data.startTime);if(Number.isFinite(d.getTime()))time=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/New_York'}).format(d)+' Eastern'}
+   resume(status,time);
+  }});
+  api('inline',{elementOrSelector:'#'+mount.id,calLink:'theofconsultants/consultation',config:{layout:'month_view',theme:'light'}});
+  api('ui',{theme:'light',hideEventTypeDetails:false,layout:'month_view',cssVarsPerTheme:{light:{'cal-brand':'#005C43'}}});
+  bookingTimer=setTimeout(showFailure,18000);
+ }catch{showFailure()}
+}
 function isBill(){return a.service===bill}
 function isRealEstate(){return a.service===realEstate}
-function isConsult(){return a.request===consultLabel}
-function inquiryType(){return isBill()?'BillFlow inquiry':isRealEstate()?(isConsult()?'Real estate consultation request':'Real estate inquiry'):a.request||generalLabel}
-function flow(){return ['service','detail','needs',...(isBill()?[]:isRealEstate()?['timeline','request']:['timeline','budget','request']), 'name',...(isBill()||isRealEstate()?[]:['company']),'email','phone',...(isConsult()?['meeting','availability']:[]),'review']}
+function isSpecial(){return a.request===specialLabel}
+function isConsult(){return a.request===consultLabel||isSpecial()}
+function inquiryType(){return isBill()?'BillFlow inquiry':isRealEstate()?(isSpecial()?'Real estate special consultation time request':isConsult()?'Real estate consultation request':'Real estate inquiry'):a.request||generalLabel}
+function flow(){return ['service','detail','needs',...(isBill()?[]:isRealEstate()?['timeline','request']:['timeline','budget','request']), 'name',...(isBill()||isRealEstate()?[]:['company']),'email','phone',...(isSpecial()?['meeting','availability']:[]),'review']}
 function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function hint(t){stepBox.append(node('p','chat-hint',t))}
 function bookingLink(label='Book a free consultation'){const link=node('a','chat-primary',label);link.href=bookingUrl;stepBox.append(link)}
 function next(){const route=flow(),i=route.indexOf(current);if(i<0||i===route.length-1)return;current=route[i+1];render()}
-function previous(){const route=flow(),i=route.indexOf(current);if(i>0){current=route[i-1];render()}}
+function previous(){if(current==='booking'||(bookingHandled()&&current==='name'))return;const route=flow(),i=route.indexOf(current);if(i>0){current=route[i-1];render()}}
 function setAnswer(key,value){
  if(key==='service'&&a.service!==value){for(const k of ['detail','needs','timeline','budget','request','meeting','availability','phone','company'])delete a[k]}
  if(key==='detail'&&a.detail!==value)delete a.needs;
- if(key==='request'&&value!==consultLabel){delete a.availability;delete a.meeting}
- a[key]=value;next();
+ if(key==='request'&&value!==specialLabel){delete a.availability;delete a.meeting}
+ a[key]=value;if(key==='request'&&value===consultLabel&&!bookingHandled()){current='booking';render();return}next();
 }
 function choices(key,options,secondary=false){
  for(const opt of options){const value=typeof opt==='string'?opt:opt.value,label=typeof opt==='string'?opt:opt.label;const b=node('button','chat-choice'+(secondary?' chat-secondary':''),label);b.type='button';if(a[key]===value)b.setAttribute('aria-current','true');b.addEventListener('click',()=>setAnswer(key,value));stepBox.append(b)}
@@ -166,13 +224,13 @@ function reviewRows(){
  ['Service',a.service],['Area of interest',a.detail],['Goals / needs',a.needs],
  ...(!isBill()?[['Timeline',a.timeline]]:[]),...(!isBill()&&!isRealEstate()?[['Estimated budget',a.budget]]:[]),
  ['Name',a.name],...(!isBill()&&!isRealEstate()?[['Company / organization',a.company]]:[]),
- ['Email',a.email],['Phone',a.phone],...(isConsult()?[['Meeting preference',a.meeting],['Availability',a.availability]]:[])
+ ['Email',a.email],['Phone',a.phone],...(isSpecial()?[['Meeting preference',a.meeting],['Special requested availability',a.availability]]:[]),...(bookingHandled()?[['Consultation booking',bookingSummary()]]:[])
  ];
 }
 let sendSession=null,sendFingerprint='';
 function review(){
  title('Review your inquiry');
- hint('Check your answers, then select Submit inquiry. Use Back to make changes.');
+ hint(isSpecial()?'Check your answers, then submit your special time request. Use Back to make changes.':bookingHandled()?'Step 2 of 2: Check your remaining details, then submit your inquiry. Your calendar booking is separate.':'Check your answers, then select Submit inquiry. Use Back to make changes.');
  const rows=reviewRows(),list=node('dl','chat-review');
  for(const [label,value] of rows){list.append(node('dt','',label),node('dd','',value||'Not provided'))}stepBox.append(list);
  const draftText=rows.map(([label,value])=>label+': '+(value||'Not provided')).join('\n\n');
@@ -180,11 +238,11 @@ function review(){
  const api=window.OverFlowInquiry, fingerprint=JSON.stringify(rows);
  if(api&&(!sendSession||sendFingerprint!==fingerprint)){sendSession=api.create();sendFingerprint=fingerprint}
  const reference=sendSession?sendSession.reference:'Manual inquiry';
- const notice=node('p','chat-notice','Your answers will be sent through our email form provider, Formspree, to '+recipient+'.'+(isRealEstate()?' Real estate inquiries are handled separately through Charlene Williams at e-Merge Real Estate.':'')+(isConsult()?' Your consultation is not booked until confirmed.':''));
+ const notice=node('p','chat-notice','Your answers will be sent through our email form provider, Formspree, to '+recipient+'.'+(isRealEstate()?' Real estate inquiries are handled separately through Charlene Williams at e-Merge Real Estate.':'')+(isSpecial()?' Your requested consultation time is not reserved until confirmed.':bookingHandled()?' Check your Cal.com confirmation email for appointment details.':''));
  const privacyLink=node('a','','Privacy Policy');privacyLink.href='/policies/#privacy';privacyLink.target='_blank';privacyLink.rel='noopener';privacyLink.style.color='var(--emerald)';notice.append(document.createTextNode(' '),privacyLink);stepBox.append(notice);
  const form=node('form','chat-form'),trap=node('input','inquiry-trap');
  trap.type='text';trap.name='_gotcha';trap.tabIndex=-1;trap.autocomplete='off';trap.setAttribute('aria-hidden','true');
- const send=node('button','chat-primary','Submit inquiry');send.type='submit';form.append(trap,send);stepBox.append(form);
+ const send=node('button','chat-primary',isSpecial()?'Submit special time request':bookingHandled()?'Submit inquiry – step 2 of 2':'Submit inquiry');send.type='submit';form.append(trap,send);stepBox.append(form);
  const email=node('a','chat-choice chat-secondary','Send using my email app instead');email.href=api?api.draft(subject,draftText,reference):'mailto:'+recipient+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(draftText);stepBox.append(email);
  const copy=node('button','chat-choice chat-secondary','Copy inquiry');copy.type='button';stepBox.append(copy);
  const fallback=node('textarea','chat-field');fallback.readOnly=true;fallback.hidden=true;fallback.value=draftText+'\n\nReference: '+reference;fallback.setAttribute('aria-label','Prepared inquiry to copy');stepBox.append(fallback);
@@ -193,15 +251,15 @@ function review(){
  if(!sendSession){send.disabled=true;show('Direct submission is unavailable. Please use the email option.')}
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(!sendSession||sendSession.pending||sendSession.accepted)return;
-  const session=sendSession,consultation=isConsult();
+  const session=sendSession,special=isSpecial(),booked=bookingHandled(),confirmed=bookingConfirmed();
   send.disabled=true;back.disabled=true;reset.disabled=true;copy.disabled=true;email.hidden=true;
   send.textContent='Submitting…';show('Submitting your inquiry…');
-  const payload={subject,source:'Virtual Receptionist',inquiry_type:inquiryType(),service:a.service,area_of_interest:a.detail,name:a.name,email:a.email,company:isBill()||isRealEstate()?undefined:a.company,phone:a.phone,timeline:isBill()?undefined:a.timeline,estimated_budget:isBill()||isRealEstate()?undefined:a.budget,meeting_preference:consultation?a.meeting:undefined,availability:consultation?a.availability:undefined,message:a.needs};
+  const payload={subject,source:'Virtual Receptionist',inquiry_type:inquiryType(),service:a.service,area_of_interest:a.detail,name:a.name,email:a.email,company:isBill()||isRealEstate()?undefined:a.company,phone:a.phone,timeline:isBill()?undefined:a.timeline,estimated_budget:isBill()||isRealEstate()?undefined:a.budget,meeting_preference:special?a.meeting:undefined,availability:special?a.availability:undefined,consultation_booking_status:booked?a.bookingStatus:undefined,consultation_time:booked?a.bookingTime:undefined,message:a.needs};
   const result=await session.send(payload,trap.value);
   if(result.ok){
     for(const k of Object.keys(a))delete a[k];sendSession=null;sendFingerprint='';current='complete';stepBox.replaceChildren();context.hidden=true;back.hidden=true;reset.hidden=false;reset.disabled=false;back.disabled=false;
-    title('Thank you! Your inquiry was submitted.');
-    hint(consultation?'Your inquiry is received; no appointment is reserved yet. Select a time on our booking calendar, or wait for our response if you requested a special time.':'Our team will follow up using the contact information you provided.');if(consultation)bookingLink('Choose a consultation time');
+    title(confirmed?'Thank you! Your consultation is booked and your inquiry was submitted.':'Thank you! Your inquiry was submitted.');
+    hint(special?'Your special time request has been received. Our team will contact you to confirm availability. No appointment is reserved yet.':confirmed?'Your appointment details are in your Cal.com confirmation email. We look forward to speaking with you.':booked?'Your intake has been received. Check your Cal.com email for booking status and appointment details.':'Our team will follow up using the contact information you provided.');
     stepBox.append(node('p','chat-notice','Reference: '+result.reference));const again=node('button','chat-primary','Start another inquiry');again.type='button';again.addEventListener('click',cleanState);stepBox.append(again);body.scrollTop=0;question.focus({preventScroll:true});return;
   }
   send.disabled=false;back.disabled=false;reset.disabled=false;copy.disabled=false;email.hidden=false;send.textContent='Retry submission';show((result.message||'Submission could not be confirmed. Please try again or use the email option.')+' Reference: '+reference);
@@ -209,7 +267,7 @@ function review(){
  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(fallback.value);show('Inquiry copied. Paste it into an email to '+recipient+'.')}catch{fallback.hidden=false;fallback.focus();fallback.select();show('Copy the selected text and email it to '+recipient+'.')}});
 }
 function render(focus=true){
- stepBox.replaceChildren();context.hidden=current==='service';context.textContent=a.service||'';back.hidden=current==='service';reset.hidden=current==='service'&&!a.service;
+ clearTimeout(bookingTimer);stepBox.replaceChildren();panel.className='chat-panel'+(current==='booking'?' chat-booking':'');context.hidden=current==='service';context.textContent=(a.service||'')+(bookingHandled()?' · Step 2 of 2: Finish inquiry':'');back.hidden=current==='service'||current==='booking'||(bookingHandled()&&current==='name');reset.hidden=current==='service'&&!a.service;
  switch(current){
  case 'service':
   title('How can we help?');hint('Welcome to The OverFlow Consultants Group! Choose a service to begin. I’m a guided receptionist, not a live person. You can review your answers before submitting.');
@@ -227,9 +285,11 @@ function render(focus=true){
   title('What is your estimated project budget?');hint('An approximate amount or range helps us understand your needs. You can also choose not to specify.');
   textField('budget',{label:'Estimated budget or range',max:100,placeholder:'Approximate amount or range',optional:'Not sure / prefer to discuss'});break;
  case 'request':
-  title('Would you like a free consultation?');hint('A complimentary 30-minute phone or virtual meeting. Continue with your inquiry or select a time on our booking calendar. Special times may be requested through this inquiry.');choices('request',[{value:consultLabel,label:'Yes, request a free consultation'},{value:generalLabel,label:'No, just send an inquiry'}]);bookingLink('Book directly (without sending this inquiry)');break;
+  title('What would you like to do next?');hint('Complimentary 30-minute phone or virtual consultations are available Monday–Thursday, 10 AM–6 PM Eastern, with at least 24 hours’ notice. Other times are by special request.');choices('request',[{value:consultLabel,label:'Book a complimentary consultation'},{value:specialLabel,label:'Request a special consultation time'},{value:generalLabel,label:'Just send an inquiry'}]);break;
+ case 'booking':
+  title('Step 1 of 2: Book your consultation');hint('Select your date, time and phone or video meeting. After booking, you will automatically return here to finish your inquiry.');beginCalendar();break;
  case 'name':
-  title('What is your name?');textField('name',{label:'Full name',autocomplete:'name',max:120,placeholder:'First and last name'});break;
+  title('What is your name?');if(bookingHandled())hint(bookingConfirmed()?'Your consultation is booked! Step 2 of 2: Please finish your inquiry using the same contact details as your booking.':'Step 2 of 2: Finish your inquiry. Check your Cal.com email for appointment confirmation.');textField('name',{label:'Full name',autocomplete:'name',max:120,placeholder:'First and last name'});break;
  case 'company':
   title('What is your company or organization?');textField('company',{label:'Company name',autocomplete:'organization',max:150,optional:'Not applicable / not established yet'});break;
  case 'email':
@@ -240,14 +300,14 @@ function render(focus=true){
  case 'meeting':
   title('How would you like to meet?');choices('meeting',['Phone call','Virtual meeting']);break;
  case 'availability':
-  title('When are you available?');hint('Regular consultations are Monday–Thursday, 10 AM–6 PM Eastern, with at least 24 hours’ notice. Other times are by special request. We will confirm availability.');textField('availability',{label:'Preferred days, times and time zone',max:160,placeholder:'e.g. Tuesday after 2 p.m., Eastern',optional:'Flexible / not sure yet'});break;
+  title('What special time works for you?');hint('Tell us when you would prefer to meet. We will contact you to confirm availability; this does not reserve an appointment.');textField('availability',{label:'Preferred days, times and time zone',max:160,placeholder:'e.g. Friday after 6 p.m., Eastern',optional:'Flexible / not sure yet'});break;
  case 'review':review();break;
  }
  body.scrollTop=0;if(focus)question.focus({preventScroll:true});
 }
 function viewport(){if(!window.visualViewport)return;const v=window.visualViewport;panel.style.setProperty('--chat-viewport-height',Math.round(v.height)+'px');panel.style.setProperty('--chat-keyboard-offset',Math.max(0,Math.round(window.innerHeight-v.height-v.offsetTop))+'px')}
 function toggle(open){panel.hidden=!open;launch.setAttribute('aria-expanded',String(open));if(open){viewport();question.focus({preventScroll:true})}else launch.focus()}
-launch.addEventListener('click',()=>toggle(panel.hidden));close.addEventListener('click',()=>toggle(false));back.addEventListener('click',previous);reset.addEventListener('click',()=>{if(window.confirm('Start over and clear your answers?'))cleanState()});
+launch.addEventListener('click',()=>toggle(panel.hidden));close.addEventListener('click',()=>toggle(false));back.addEventListener('click',previous);reset.addEventListener('click',()=>{if(window.confirm(bookingHandled()||current==='booking'?'Start over and clear your inquiry? This does not cancel a calendar appointment.':'Start over and clear your answers?'))cleanState()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)toggle(false)});
 if(window.visualViewport){window.visualViewport.addEventListener('resize',viewport);window.visualViewport.addEventListener('scroll',viewport)}
 render(false);
